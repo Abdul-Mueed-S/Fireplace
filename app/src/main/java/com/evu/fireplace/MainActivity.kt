@@ -41,6 +41,21 @@ class MainActivity : AppCompatActivity() {
     /** The history list the chart is currently showing, to skip redundant redraws. */
     private var chartShown: List<Sample>? = null
 
+    /** What the behaviour chart last drew, to skip redundant redraws. */
+    private var behaviourList: List<Sample>? = null
+    private var behaviourKey = ""
+
+    private fun chipFor(series: Series) = when (series) {
+        Series.POWER -> b.chipPower
+        Series.STRESS -> b.chipStress
+        Series.BATTERY -> b.chipBattery
+        Series.CPU -> b.chipCpu
+        Series.GPU -> b.chipGpu
+        Series.SKIN -> b.chipSkin
+    }
+
+    private fun selectedSeries(): Set<Series> = Series.values().filter { chipFor(it).isChecked }.toSet()
+
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             // The service runs either way, but without permission the notification is hidden.
@@ -55,6 +70,9 @@ class MainActivity : AppCompatActivity() {
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
 
+        Prefs.loadCustom(this)
+        b.btnCustomize.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+
         // Restore what was chosen last time.
         b.levelGroup.check(buttonFor(Prefs.level(this)))
         b.timerGroup.check(timerButtonFor(Prefs.minutes(this)))
@@ -62,6 +80,21 @@ class MainActivity : AppCompatActivity() {
         b.switchScreenOn.setOnCheckedChangeListener { _, checked ->
             Prefs.setKeepScreenOn(this, checked)
             applyKeepScreenOn(HeatState.ui.value.running)
+        }
+
+        // The behaviour chart: which lines, and which time window.
+        val savedSeries = Prefs.chartSeries(this)
+        Series.values().forEach { chipFor(it).isChecked = it in savedSeries }
+        b.windowGroup.check(if (Prefs.chartWholeRun(this)) R.id.btnWinRun else R.id.btnWinLive)
+        Series.values().forEach { sr ->
+            chipFor(sr).setOnCheckedChangeListener { _, _ ->
+                Prefs.setChartSeries(this, selectedSeries())
+                render(HeatState.ui.value)
+            }
+        }
+        b.windowGroup.addOnButtonCheckedListener { _, _, isChecked ->
+            if (isChecked) Prefs.setChartWholeRun(this, b.windowGroup.checkedButtonId == R.id.btnWinRun)
+            render(HeatState.ui.value)
         }
 
         b.toggleButton.setOnClickListener {
@@ -103,6 +136,14 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) handleIntent(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Back from Settings: pick up any changed Custom values and the custom timer length.
+        Prefs.loadCustom(this)
+        if (b.timerGroup.checkedButtonId == R.id.btnCustomTimer) Prefs.setMinutes(this, selectedMinutes())
+        render(HeatState.ui.value)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -132,12 +173,14 @@ class MainActivity : AppCompatActivity() {
         HeatLevel.LOW -> R.id.btnLow
         HeatLevel.MEDIUM -> R.id.btnMedium
         HeatLevel.HIGH -> R.id.btnHigh
+        HeatLevel.CUSTOM -> R.id.btnCustomLevel
     }
 
     private fun timerButtonFor(minutes: Int): Int = when {
-        minutes >= 90 -> R.id.btn90
-        minutes >= 60 -> R.id.btn60
-        else -> R.id.btn30
+        minutes == 30 -> R.id.btn30
+        minutes == 60 -> R.id.btn60
+        minutes == 90 -> R.id.btn90
+        else -> R.id.btnCustomTimer
     }
 
     private fun applyKeepScreenOn(running: Boolean) {
@@ -151,12 +194,14 @@ class MainActivity : AppCompatActivity() {
     private fun selectedLevel(): HeatLevel = when (b.levelGroup.checkedButtonId) {
         R.id.btnLow -> HeatLevel.LOW
         R.id.btnHigh -> HeatLevel.HIGH
+        R.id.btnCustomLevel -> HeatLevel.CUSTOM
         else -> HeatLevel.MEDIUM
     }
 
     private fun selectedMinutes(): Int = when (b.timerGroup.checkedButtonId) {
         R.id.btn60 -> 60
         R.id.btn90 -> 90
+        R.id.btnCustomTimer -> Prefs.customMinutes(this)
         else -> 30
     }
 
@@ -286,6 +331,29 @@ class MainActivity : AppCompatActivity() {
                 else -> color(R.color.danger)
             }
         )
+
+        // --- skin temperature and peak chip stress
+        val skin = r?.skinC
+        b.skinValue.text = skin?.let { "%.1f°C".format(it) } ?: "n/a"
+        b.skinValue.setTextColor(heatColor(skin, 38f, 42f))
+        val peak = (s.runHistory + s.history).mapNotNull { it.headroom.takeIf { h -> !h.isNaN() } }.maxOrNull()
+        b.peakValue.text = peak?.let { "%d%%".format((it * 100).toInt()) } ?: "--"
+        b.peakValue.setTextColor(heatColor(peak, 0.85f, 0.92f))
+
+        // --- behaviour chart (user-picked lines)
+        val whole = b.windowGroup.checkedButtonId == R.id.btnWinRun
+        val chosen = selectedSeries()
+        val shown = if (whole) s.runHistory else s.history
+        val key = "$whole" + chosen.joinToString { it.name }
+        if (shown !== behaviourList || key != behaviourKey) {
+            behaviourList = shown
+            behaviourKey = key
+            b.behaviourChart.submit(
+                shown, chosen,
+                if (whole) 0 else HeatState.HISTORY_SIZE,
+                if (whole) HeatState.RUN_STEP_SEC else 1,
+            )
+        }
 
         // --- chart
         if (s.history !== chartShown) {

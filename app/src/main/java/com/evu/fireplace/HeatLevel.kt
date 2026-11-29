@@ -17,15 +17,18 @@ package com.evu.fireplace
 enum class HeatLevel(
     val label: String,
     val tagline: String,
-    val targetHeadroom: Float,
-    val targetC: Float,
-    val riseC: Float,
-    val maxDuty: Float,
-    val coreFraction: Float,
+    // var only so CUSTOM can take the person's own values (see Prefs.loadCustom); presets never change.
+    var targetHeadroom: Float,
+    var targetC: Float,
+    var riseC: Float,
+    var maxDuty: Float,
+    var coreFraction: Float,
 ) {
     LOW("Low", "Gentle warmth", 0.74f, 37f, 4f, 0.50f, 0.50f),
     MEDIUM("Medium", "Comfortable heat", 0.80f, 40f, 6f, 0.75f, 0.75f),
-    HIGH("High", "Maximum heat", 0.85f, 43f, 9f, 1.00f, 1.00f);
+    HIGH("High", "Maximum heat", 0.85f, 43f, 9f, 1.00f, 1.00f),
+    CUSTOM("Custom", "Your own settings", 0.80f, 40f, 6f, 0.75f, 0.75f);
+
 
     companion object {
         /** Battery temperature at which the fire is put out, no matter what. */

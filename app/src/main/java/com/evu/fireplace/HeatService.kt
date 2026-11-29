@@ -61,6 +61,10 @@ class HeatService : Service() {
     private val history = ArrayDeque<Sample>()
     private var tickCount = 0
 
+    private val runBuffer = ArrayList<Sample>()
+    private var runSnapshot: List<Sample> = emptyList()
+    private var runTicks = 0
+
     @Volatile private var running = false
     @Volatile private var dutyPercent = 0
     @Volatile private var sink = 0.0 // keeps the JIT from deleting the busy loop
@@ -114,6 +118,7 @@ class HeatService : Service() {
 
     private fun start(newLevel: HeatLevel, minutes: Int) {
         level = newLevel
+        Prefs.loadCustom(this) // the service may be in a fresh process; make sure CUSTOM has the saved values
         val mins = minutes.coerceIn(1, HeatLevel.MAX_MINUTES)
 
         // Refuse to start in unsafe conditions.
@@ -210,6 +215,9 @@ class HeatService : Service() {
             }, "fire-worker-$i")
             t.start()
             history.clear()
+            runBuffer.clear()
+            runSnapshot = emptyList()
+            runTicks = 0
             workers += t
         }
     }
@@ -250,12 +258,17 @@ class HeatService : Service() {
         lastMode = gov.mode.label
         LogWriter.row(level, r, duty, lastMode)
 
-        history.addLast(Sample(bt, r.cpuC, r.gpuC, r.headroom, duty))
+        val sample = Sample(bt, r.cpuC, r.gpuC, r.headroom, duty, r.skinC)
+        history.addLast(sample)
         if (history.size > HeatState.HISTORY_SIZE) history.removeFirst()
+        if (runTicks++ % HeatState.RUN_STEP_SEC == 0) {
+            runBuffer.add(sample)
+            runSnapshot = runBuffer.toList() // new list only every few seconds, so the UI can skip redraws
+        }
 
         HeatState.ui.value = HeatUiState(
             running = true, level = level, reading = r, duty = duty,
-            remainingSec = remainingSec, mode = lastMode, history = history.toList(),
+            remainingSec = remainingSec, mode = lastMode, history = history.toList(), runHistory = runSnapshot,
         )
         if (++tickCount % 5 == 0) FireTileService.requestUpdate(this)
         getSystemService(NotificationManager::class.java).notify(
