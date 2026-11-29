@@ -11,8 +11,8 @@ android {
         applicationId = "com.evu.fireplace"
         minSdk = 26
         targetSdk = 34
-        versionCode = 10
-        versionName = "0.8.28"
+        versionCode = 13
+        versionName = "1.10.35"
     }
 
     buildFeatures {

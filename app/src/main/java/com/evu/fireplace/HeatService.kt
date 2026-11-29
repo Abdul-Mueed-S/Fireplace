@@ -164,6 +164,7 @@ class HeatService : Service() {
         )
         handler.post(ticker) // first safety check runs immediately
         FireTileService.requestUpdate(this)
+        FireWidget.refreshAll(this)
     }
 
     private fun stopFire(reason: String?) {
@@ -174,6 +175,7 @@ class HeatService : Service() {
         )
         halt()
         FireTileService.requestUpdate(this)
+        FireWidget.refreshAll(this)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         if (reason != null) postAlert(reason)
         stopSelf()
@@ -270,7 +272,10 @@ class HeatService : Service() {
             running = true, level = level, reading = r, duty = duty,
             remainingSec = remainingSec, mode = lastMode, history = history.toList(), runHistory = runSnapshot,
         )
-        if (++tickCount % 5 == 0) FireTileService.requestUpdate(this)
+        if (++tickCount % 5 == 0) {
+            FireTileService.requestUpdate(this)
+            FireWidget.refreshAll(this)
+        }
         getSystemService(NotificationManager::class.java).notify(
             NOTIF_ID,
             buildNotification("%s · %.1f°C · %d min left".format(level.label, bt, (remainingSec + 59) / 60)),

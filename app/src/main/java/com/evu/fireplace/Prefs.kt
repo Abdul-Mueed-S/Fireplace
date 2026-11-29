@@ -15,12 +15,14 @@ object Prefs {
 
     fun setLevel(c: Context, level: HeatLevel) {
         sp(c).edit().putInt("level", level.ordinal).apply()
+        FireWidget.refreshAll(c)
     }
 
     fun minutes(c: Context): Int = sp(c).getInt("minutes", 30).coerceIn(1, HeatLevel.MAX_MINUTES)
 
     fun setMinutes(c: Context, minutes: Int) {
         sp(c).edit().putInt("minutes", minutes).apply()
+        FireWidget.refreshAll(c)
     }
 
     fun keepScreenOn(c: Context): Boolean = sp(c).getBoolean("keep_screen_on", false)

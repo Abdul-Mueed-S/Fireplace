@@ -46,13 +46,25 @@
         <service
             android:name=".FireTileService"
             android:exported="true"
-            android:icon="@drawable/ic_flame"
+            android:icon="@drawable/ic_tile"
             android:label="@string/tile_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- Home-screen widget: long-press the home screen, Widgets, Fireplace -->
+        <receiver
+            android:name=".FireWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/fire_widget_info" />
+        </receiver>
 
         <!-- Lets the app share its CSV logs through the system share sheet -->
         <provider
