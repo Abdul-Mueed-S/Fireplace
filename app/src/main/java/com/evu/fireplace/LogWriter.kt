@@ -75,6 +75,13 @@ object LogWriter {
         file = null
     }
 
+    /** The file being written right now, or null when no fire is burning. */
+    fun current(): File? = file
+
+    /** All saved logs, newest first. */
+    fun all(context: Context): List<File> =
+        logsDir(context).listFiles { f -> f.extension == "csv" }?.sortedByDescending { it.lastModified() } ?: emptyList()
+
     /** The most recent log file, or null if there is none. */
     fun latest(context: Context): File? =
         logsDir(context).listFiles { f -> f.extension == "csv" }?.maxByOrNull { it.lastModified() }

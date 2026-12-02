@@ -584,6 +584,15 @@
                     android:layout_height="260dp"
                     android:layout_marginTop="8dp"
                     android:contentDescription="Chart of the phone's temperatures, power and chip stress" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnScope"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Open the scope (detailed graphs)" />
+
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

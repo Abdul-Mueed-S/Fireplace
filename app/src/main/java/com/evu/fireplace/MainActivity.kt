@@ -71,6 +71,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(b.root)
 
         Prefs.loadCustom(this)
+        b.btnScope.setOnClickListener { startActivity(Intent(this, ScopeActivity::class.java)) }
         b.btnCustomize.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
 
         // Restore what was chosen last time.
